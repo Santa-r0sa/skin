@@ -24,7 +24,8 @@ body {
   width: 100%;
   min-height: 100%;
   margin: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   background:
     radial-gradient(circle at top, rgba(255, 219, 188, 0.14), transparent 32%),
     linear-gradient(180deg, #2e2724 0%, #181413 58%, #100d0d 100%);
@@ -45,7 +46,9 @@ canvas,
 .app-shell {
   position: relative;
   width: 100vw;
-  height: 100vh;
+  min-height: 100vh;
+  min-height: 100svh;
+  min-height: calc(var(--app-height, 1vh) * 100);
 }
 
 .stage {

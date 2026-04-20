@@ -84,10 +84,15 @@ const POEM_LINES = [
   "Eres la esfinge que finge, que sueña en voz alta, que me despierta."
 ];
 
+const REFERENCE_VIEWPORT = {
+  width: 430,
+  height: 932
+};
+
 const state = {
   sessionSeed: getSessionSeed(),
-  imageIndex: 0,
   fragmentIndex: 0,
+  activeFragmentKey: null,
   fragmentOrder: [],
   fragmentCursor: 0,
   fragmentCycle: 0,
@@ -120,11 +125,10 @@ init().catch((error) => {
 
 async function init() {
   sessionLabel.textContent = state.sessionSeed;
-  state.imageIndex = getSeededImageIndex(state.sessionSeed);
   await Promise.all(IMAGES.map(preloadImage));
-  state.activeImage = IMAGES[state.imageIndex];
   rebuildFragmentOrder(true);
-  state.fragmentIndex = getNextFragmentIndex();
+  applyNextFragment();
+  syncViewportHeight();
   setupCanvas();
   bindUI();
   renderFragment(true);
@@ -151,6 +155,7 @@ function bindUI() {
   clearButton.addEventListener("click", clearCanvas);
   audioButton.addEventListener("click", toggleAudio);
   window.addEventListener("resize", handleResize);
+  window.visualViewport?.addEventListener("resize", handleResize);
 }
 
 function setupCanvas() {
@@ -173,6 +178,7 @@ function getTextSize() {
 }
 
 function handleResize() {
+  syncViewportHeight();
   setupCanvas();
   renderFragment(true);
 }
@@ -193,11 +199,6 @@ async function preloadImage(imageConfig) {
 
   state.loadedImages.set(imageConfig.id, image);
   return image;
-}
-
-function getSeededImageIndex(seed) {
-  const hash = hashString(seed);
-  return Math.abs(hash) % IMAGES.length;
 }
 
 function getSessionSeed() {
@@ -227,17 +228,22 @@ function hashString(input) {
 }
 
 function rebuildFragmentOrder(resetCursor = false) {
-  const total = state.activeImage ? state.activeImage.fragments.length : IMAGES[state.imageIndex].fragments.length;
-  const indices = Array.from({ length: total }, (_, index) => index);
-  const seed = `${state.sessionSeed}:${state.activeImage.id}:${state.fragmentCycle}`;
-  state.fragmentOrder = shuffleIndices(indices, seed);
+  const fragmentPool = IMAGES.flatMap((image) =>
+    image.fragments.map((fragment, index) => ({
+      imageId: image.id,
+      fragmentIndex: index,
+      fragment
+    }))
+  );
+  const seed = `${state.sessionSeed}:pool:${state.fragmentCycle}`;
+  state.fragmentOrder = shuffleEntries(fragmentPool, seed);
 
   if (resetCursor) {
     state.fragmentCursor = 0;
   }
 }
 
-function getNextFragmentIndex() {
+function getNextFragmentEntry() {
   if (!state.fragmentOrder.length || state.fragmentCursor >= state.fragmentOrder.length) {
     state.fragmentCycle += 1;
     rebuildFragmentOrder(true);
@@ -248,8 +254,14 @@ function getNextFragmentIndex() {
   return next;
 }
 
+function applyNextFragment() {
+  const nextEntry = getNextFragmentEntry();
+  state.activeImage = IMAGES.find((image) => image.id === nextEntry.imageId) || IMAGES[0];
+  state.fragmentIndex = nextEntry.fragmentIndex;
+  state.activeFragmentKey = `${nextEntry.imageId}:${nextEntry.fragmentIndex}`;
+}
+
 function renderFragment(skipAnimation = false) {
-  state.activeImage = IMAGES[state.imageIndex];
   const image = state.loadedImages.get(state.activeImage.id);
   const fragment = state.activeImage.fragments[state.fragmentIndex];
   const viewport = { width: window.innerWidth, height: window.innerHeight };
@@ -257,7 +269,7 @@ function renderFragment(skipAnimation = false) {
     width: image.naturalWidth * fragment.w,
     height: image.naturalHeight * fragment.h
   };
-  const scale = Math.max(viewport.width / frame.width, viewport.height / frame.height);
+  const scale = getReferenceScale(frame);
   const bgWidth = image.naturalWidth * scale;
   const bgHeight = image.naturalHeight * scale;
   const offsetX = -fragment.x * bgWidth + (viewport.width - frame.width * scale) * 0.5;
@@ -275,8 +287,31 @@ function renderFragment(skipAnimation = false) {
   renderLabels();
 }
 
+function getReferenceScale(frame) {
+  const referenceScale = Math.max(
+    REFERENCE_VIEWPORT.width / frame.width,
+    REFERENCE_VIEWPORT.height / frame.height
+  );
+
+  return Math.min(referenceScale, 1);
+}
+
+function syncViewportHeight() {
+  const viewportHeight = window.visualViewport?.height || window.innerHeight;
+  document.documentElement.style.setProperty("--app-height", `${viewportHeight * 0.01}px`);
+
+  // On mobile browsers this tiny scroll nudge encourages the URL bar to collapse.
+  if (window.scrollY === 0 && isTouchViewport()) {
+    window.setTimeout(() => window.scrollTo(0, 1), 80);
+  }
+}
+
+function isTouchViewport() {
+  return window.matchMedia("(pointer: coarse)").matches;
+}
+
 function renderLabels() {
-  imageLabel.textContent = state.activeImage ? state.activeImage.id : IMAGES[state.imageIndex].id;
+  imageLabel.textContent = state.activeImage ? state.activeImage.id : "--";
   fragmentLabel.textContent = String(state.fragmentIndex + 1).padStart(2, "0");
   lineLabel.textContent = String((state.lineIndex % POEM_LINES.length) + 1).padStart(2, "0");
   poemLine.textContent = POEM_LINES[state.lineIndex % POEM_LINES.length];
@@ -284,7 +319,7 @@ function renderLabels() {
 }
 
 function changeFragment() {
-  state.fragmentIndex = getNextFragmentIndex();
+  applyNextFragment();
   renderFragment();
 }
 
@@ -404,7 +439,7 @@ function updateAtmosphere(fragment) {
   document.documentElement.style.setProperty("--fragment-scale", scale);
 }
 
-function shuffleIndices(values, seedInput) {
+function shuffleEntries(values, seedInput) {
   const random = createSeededRandom(hashString(seedInput));
   const shuffled = [...values];
 
