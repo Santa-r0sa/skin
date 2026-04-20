@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <title>skin</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="stage" id="stage" aria-label="Fragmento fotográfico interactivo">
+        <div class="fragment-layer" id="fragmentLayer"></div>
+        <canvas class="draw-layer" id="drawLayer"></canvas>
+        <div class="poem-orbit" aria-live="polite">
+          <p class="poem-line" id="poemLine">Preparando linea</p>
+          <span class="poem-counter" id="poemCounter">Linea 1</span>
+        </div>
+        <div class="vignette"></div>
+      </section>
+
+      <section class="hud" id="hud">
+        <p class="eyebrow">Pieza interactiva</p>
+        <h1>skin</h1>
+        <p class="instructions">
+          Toca para cambiar de fragmento. Desliza para dibujar. Si varios dispositivos usan la
+          misma sesión, reconstruyen la misma imagen base.
+        </p>
+
+        <div class="status-grid">
+          <div>
+            <span class="label">Sesión</span>
+            <strong id="sessionLabel">hoy</strong>
+          </div>
+          <div>
+            <span class="label">Imagen</span>
+            <strong id="imageLabel">cargando</strong>
+          </div>
+          <div>
+            <span class="label">Fragmento</span>
+            <strong id="fragmentLabel">--</strong>
+          </div>
+          <div>
+            <span class="label">Trazo</span>
+            <strong id="lineLabel">--</strong>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button id="shuffleButton" type="button">Otro fragmento</button>
+          <button id="audioButton" type="button" aria-pressed="false">Audio apagado</button>
+          <button id="clearButton" type="button">Borrar trazo</button>
+        </div>
+
+        <p class="note">
+          Usa la URL con <code>?seed=mesa-1</code> para que todos los dispositivos compartan la
+          misma imagen.
+        </p>
+      </section>
+    </main>
+
+    <script src="./hammer.min.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
